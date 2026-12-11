@@ -14,6 +14,8 @@ The same shortcuts as VS Code's Markdown preview:
 * Right-click an .html file (in the editor or the Explorer) -> Preview for Open Preview, Open Preview to the Side, and Open in Browser.
 * "Reopen Editor With..." -> "Live HTML Preview" shows the preview as the file's editor.
 
+Any HTML document previews: `.html`, `.htm`, `.xhtml`, `.shtml`, and untitled files set to HTML, whose relative paths resolve from the workspace folder.
+
 "Open in Browser" uses VS Code's Simple Browser over Remote-SSH/WSL/Codespaces, and your browser otherwise.
 
 ### Links and local files

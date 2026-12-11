@@ -1,7 +1,7 @@
 'use strict'
 import * as vscode from 'vscode'
 import * as path from 'path'
-import HTMLDocumentContentProvider from './HTMLDocumentContentProvider'
+import HTMLDocumentContentProvider, { pageFolder } from './HTMLDocumentContentProvider'
 import * as Constants from './Constants'
 import * as PreviewTheme from './PreviewTheme'
 import type { PreviewMode } from './PreviewPanelRegistry'
@@ -10,9 +10,8 @@ import type { PreviewMode } from './PreviewPanelRegistry'
 // page's. Files load from the page's folder, the workspace and the extension.
 export function previewWebviewOptions(document: vscode.TextDocument): vscode.WebviewOptions {
     const ext = vscode.extensions.getExtension(Constants.ExtensionConstants.EXTENSION_ID);
-    const roots = [vscode.Uri.joinPath(document.uri, '..'), ...(vscode.workspace.workspaceFolders ?? []).map(f => f.uri)];
-    if (ext) { roots.push(ext.extensionUri); }
-    return { enableScripts: true, localResourceRoots: roots };
+    const roots = [pageFolder(document), ...(vscode.workspace.workspaceFolders ?? []).map(f => f.uri), ext?.extensionUri];
+    return { enableScripts: true, localResourceRoots: roots.filter(r => r !== undefined) };
 }
 
 export default class PreviewManager {
@@ -101,6 +100,7 @@ export default class PreviewManager {
     // file opens the way VS Code opens it.
     private async openLink(url: string) {
         const uri = this._htmlProvider.resolveLink(url);
+        if (!uri) { return; }
         const fragment = decodeURIComponent(new URL(url).hash.slice(1));
         if (uri.toString() === this.document.uri.toString()) {
             this.scrollTo(fragment);
@@ -139,7 +139,9 @@ export default class PreviewManager {
     // so it decides what each change means.
     private watch() {
         this._watcher?.dispose();
-        this._watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(this._htmlProvider.siteFolder, '**/*'));
+        const site = this._htmlProvider.siteFolder;
+        if (!site) { return; }
+        this._watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(site, '**/*'));
         this._watcher.onDidChange(uri => this.fileChanged(uri));
         this._watcher.onDidCreate(uri => this.fileChanged(uri));
     }
