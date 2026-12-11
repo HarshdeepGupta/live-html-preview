@@ -24,7 +24,7 @@ export default class StatusBarItem {
         this._previewItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
         this._previewItem.name = "Live HTML Preview";
         this._previewItem.text = "$(open-preview)";
-        this._previewItem.tooltip = "Live HTML Preview: open side preview";
+        this._previewItem.tooltip = "Live HTML Preview: Open Preview to the Side";
         this._previewItem.command = "extension.sidePreview";
 
         this._themeItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 99);

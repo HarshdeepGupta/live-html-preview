@@ -11,7 +11,7 @@ const top = (frame: Frame, selector: string) =>
 
 test('writing at the end of a long page keeps it in view', async ({ vscode }) => {
     await vscode.open('report.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     let preview = await vscode.preview();
     await expect(preview.locator('header img')).toHaveJSProperty('complete', true);
 
@@ -33,7 +33,7 @@ test('writing at the end of a long page keeps it in view', async ({ vscode }) =>
 
 test('edits above what you are reading do not move it', async ({ vscode }) => {
     await vscode.open('report.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     const preview = await vscode.preview();
 
     // Read mid-page, then grow a paragraph that is above the viewport.
@@ -51,7 +51,7 @@ test('edits above what you are reading do not move it', async ({ vscode }) => {
 
 test('scripts from the previewed page stay blocked', async ({ vscode }) => {
     await vscode.open('hostile.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     const preview = await vscode.preview();
     await mark(preview);
 
@@ -71,7 +71,7 @@ test('scripts from the previewed page stay blocked', async ({ vscode }) => {
 
 test('pages look the way a browser shows them, before and after edits', async ({ vscode }) => {
     await vscode.open('invoice.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     const preview = await vscode.preview();
     const look = () => preview.evaluate(() => {
         const s = getComputedStyle(document.body);
@@ -92,7 +92,7 @@ test('pages look the way a browser shows them, before and after edits', async ({
 
 test('a background set on <html> is not covered up', async ({ vscode }) => {
     await vscode.open('dark-site.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     const preview = await vscode.preview();
 
     await expect(preview.locator('html')).toHaveCSS('background-color', 'rgb(20, 22, 26)');
@@ -101,7 +101,7 @@ test('a background set on <html> is not covered up', async ({ vscode }) => {
 });
 
 async function setTheme(vscode: VSCode, theme: string) {
-    await vscode.command('Set preview theme');
+    await vscode.command('Set Preview Theme');
     await vscode.page.locator('.quick-input-widget input[placeholder="Select a preview theme"]').waitFor();
     await vscode.page.keyboard.type(theme);
     await vscode.page.keyboard.press('Enter');
@@ -109,7 +109,7 @@ async function setTheme(vscode: VSCode, theme: string) {
 
 test('theme changes apply in place', async ({ vscode }) => {
     await vscode.open('report.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     const preview = await vscode.preview();
     await mark(preview);
 
@@ -120,7 +120,7 @@ test('theme changes apply in place', async ({ vscode }) => {
 
 test('dark theme dims light pages and keeps images and dark pages as they are', async ({ vscode }) => {
     await vscode.open('invoice.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     let preview = await vscode.preview();
     await mark(preview);
     await setTheme(vscode, 'Dark');
@@ -133,7 +133,7 @@ test('dark theme dims light pages and keeps images and dark pages as they are', 
     // Images are turned back so they look as they should.
     await vscode.command('View: Close All Editors');
     await vscode.open('report.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     preview = await vscode.preview();
     await expect(preview.locator('html')).toHaveCSS('filter', /invert\(0\.88\)/);
     await expect(preview.locator('header img')).toHaveCSS('filter', /invert\(1\)/);
@@ -142,7 +142,7 @@ test('dark theme dims light pages and keeps images and dark pages as they are', 
     // A page that is already dark is left alone.
     await vscode.command('View: Close All Editors');
     await vscode.open('dark-site.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     preview = await vscode.preview();
     await expect(preview.locator('html')).toHaveCSS('filter', 'none');
     await vscode.snap('11-dark-dark-page');

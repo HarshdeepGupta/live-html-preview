@@ -16,7 +16,7 @@ const loads = (frame: Frame, id: string) => frame.evaluate(id => {
 
 test('every way a page refers to a file resolves', async ({ vscode }) => {
     await vscode.open('assets.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     const preview = await vscode.preview();
 
     for (const id of ['quoted', 'unquoted', 'srcset', 'root', 'root-srcset', 'poster', 'bg-style', 'bg-attr', 'bg-import']) {
@@ -29,7 +29,7 @@ test('every way a page refers to a file resolves', async ({ vscode }) => {
 
 test('links behave as in a browser, and local pages open live', async ({ vscode }) => {
     await vscode.open('index.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     let preview = await vscode.preview();
     await preview.evaluate(() => { (window as any).lhpMark = true; });
 
@@ -77,7 +77,7 @@ test('in a "Reopen Editor With" preview, a local page opens in a new one', async
 
 test('files the page uses update it: stylesheets as you type, anything else when saved', async ({ vscode }) => {
     await vscode.open('styled.html');
-    await vscode.command('Show side preview');
+    await vscode.command('Open Preview to the Side');
     const preview = await vscode.preview();
     await preview.evaluate(() => { scrollTo(0, document.body.scrollHeight); (window as any).lhpMark = true; });
     const marked = () => preview.evaluate(() => (window as any).lhpMark === true);

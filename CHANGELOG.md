@@ -9,6 +9,7 @@
 - Every file a page refers to now loads: relative paths in any attribute, `srcset`, CSS `url()` and `@import`, and root-relative paths (`/img/logo.png`), resolved from the workspace folder. (#53)
 - Links work as in a browser. A link to another local page shows it in the same preview, still live, and opens it in the editor. In-page anchors scroll, web links open in your browser, and forms no longer replace the live page with a static copy. (#55)
 - Files a page uses update the preview. A linked stylesheet applies as you type in it, before saving, and an image or other file updates when it changes on disk. Neither reloads the page or moves your scroll position, and files the page doesn't use are ignored. (#52)
+- Commands and shortcuts match VS Code's Markdown preview: `Ctrl+K V` opens the preview to the side, `Ctrl+Shift+V` opens it in place and toggles back to the source, and "Show Source" opens the page's file. The side preview follows the HTML file you're editing instead of opening one per file. The `ctrl+q` shortcuts and the six themed entries in the right-click menu are gone; the theme is one click away on the preview's toolbar. (#58)
 - Scripts from the previewed page are still blocked. Only the preview's own scripts are allowed to run, enforced by a Content Security Policy.
 
 ## 0.4.0 - 2026-07-06

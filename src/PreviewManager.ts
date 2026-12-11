@@ -66,6 +66,13 @@ export default class PreviewManager {
         );
         this.watch();
 
+        // Like Markdown's side preview, it follows the HTML file being edited.
+        if (_mode === 'side') {
+            this._disposables.push(vscode.window.onDidChangeActiveTextEditor(editor => {
+                if (editor?.document.languageId === 'html' && editor.viewColumn !== panel.viewColumn) { this.show(editor.document); }
+            }));
+        }
+
         this._disposables.push(
             vscode.workspace.onDidChangeConfiguration((e) => {
                 if (e.affectsConfiguration(`${Constants.Configuration.SECTION}.${Constants.Configuration.DEBOUNCE_DELAY}`)) {
@@ -117,7 +124,8 @@ export default class PreviewManager {
         }
     }
 
-    private show(document: vscode.TextDocument, fragment: string) {
+    show(document: vscode.TextDocument, fragment = '') {
+        if (document === this.document && !fragment) { return; }
         this._htmlProvider = new HTMLDocumentContentProvider(document, this._panel.webview);
         this._panel.webview.options = previewWebviewOptions(document);
         this._panel.title = `Preview: ${path.basename(document.fileName)}`;
@@ -142,6 +150,12 @@ export default class PreviewManager {
             try { css = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)); } catch { return; }
         }
         this._panel.webview.postMessage({ type: 'file', url: this._panel.webview.asWebviewUri(uri).toString(), css });
+    }
+
+    // Opens the page's file: beside a side preview, in place of any other.
+    showSource() {
+        const beside = vscode.window.visibleTextEditors.find(e => e.document === this.document)?.viewColumn ?? vscode.ViewColumn.One;
+        vscode.window.showTextDocument(this.document, this._mode === 'side' ? beside : this._panel.viewColumn);
     }
 
     private scrollTo(fragment: string) {
