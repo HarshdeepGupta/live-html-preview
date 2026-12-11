@@ -48,6 +48,7 @@ export class VSCode {
         await this.page.locator('.quick-input-list .monaco-list-row', { hasText: file }).first().waitFor();
         await this.page.keyboard.press('Enter');
         await this.page.locator('.tab.active', { hasText: file }).waitFor();
+        await this.page.locator('.monaco-editor.focused').waitFor();   // so keys reach it
     }
 
     // The frame holding the previewed page (VS Code nests it inside the

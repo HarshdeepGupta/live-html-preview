@@ -26,6 +26,6 @@ export default class HTMLPreviewCustomEditorProvider implements vscode.CustomTex
         // enableScripts/localResourceRoots can't be set via registerCustomEditorProvider's
         // options, only here on the resolved panel's webview.
         webviewPanel.webview.options = previewWebviewOptions(document);
-        this._registry.register('custom', webviewPanel, new PreviewManager(webviewPanel, document, 'custom'), this._onPanelStateChange);
+        this._registry.register({ panel: webviewPanel, mode: 'custom', manager: new PreviewManager(webviewPanel, document, 'custom') }, this._onPanelStateChange);
     }
 }

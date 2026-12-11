@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import Utilities from './Utilities'
 import StatusBarItem from './StatusBarItem'
 import HTMLPreviewCustomEditorProvider from './HTMLPreviewCustomEditorProvider'
-import PreviewPanelRegistry, { PreviewMode } from './PreviewPanelRegistry'
+import PreviewPanelRegistry from './PreviewPanelRegistry'
 import * as Constants from './Constants'
 import * as PreviewTheme from './PreviewTheme'
 
@@ -12,14 +12,9 @@ export function activate(context: vscode.ExtensionContext) {
     const statusBarItem = new StatusBarItem();
     context.subscriptions.push(statusBarItem);
 
-    // One registry shared by every way a preview can be opened (side/full
-    // panels via Utilities, or "Reopen Editor With..." via
-    // HTMLPreviewCustomEditorProvider), so they can see each other's open
-    // panels instead of each tracking their own in isolation. The status bar
-    // re-queries hasActivePanel() fresh on every registry event instead of
-    // tracking a separately-pushed boolean, so it can't go stale on close.
+    // Shared by every way a preview opens, so each can find the others.
     const registry = new PreviewPanelRegistry();
-    statusBarItem.setPreviewPanelActiveQuery(() => registry.hasActivePanel());
+    statusBarItem.setPreviewPanelActiveQuery(() => !!registry.active());
     const refreshStatusBar = () => statusBarItem.updateStatusbar();
     const utilities = new Utilities(registry, refreshStatusBar);
 
@@ -76,13 +71,17 @@ export function activate(context: vscode.ExtensionContext) {
     );
 
     context.subscriptions.push(
+        vscode.commands.registerCommand('extension.showSource', () => registry.active()?.manager.showSource())
+    );
+
+    context.subscriptions.push(
         vscode.commands.registerCommand('extension.setPreviewTheme', async () => {
             const current = PreviewTheme.getTheme();
 
             const options: (vscode.QuickPickItem & { value: string })[] = [
-                { label: "Auto", description: "Show the page as authored (default)", value: Constants.PreviewTheme.AUTO },
-                { label: "Light", description: "Force white background / black text", value: Constants.PreviewTheme.LIGHT },
-                { label: "Dark", description: "Force black background / white text", value: Constants.PreviewTheme.DARK }
+                { label: "Auto", description: "The page as a browser shows it (default)", value: Constants.PreviewTheme.AUTO },
+                { label: "Light", description: "White background, black text", value: Constants.PreviewTheme.LIGHT },
+                { label: "Dark", description: "Light pages dimmed for reading at night", value: Constants.PreviewTheme.DARK }
             ];
             const currentOption = options.find(o => o.value === current);
             if (currentOption) { currentOption.description += " (current)"; }
@@ -97,28 +96,6 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(
         vscode.commands.registerCommand('extension.cyclePreviewTheme', () => PreviewTheme.cycleTheme())
     );
-
-    // Backs the right-click "Preview" submenu: each entry both sets the theme
-    // (global, so it also re-renders any already-open preview instantly) and
-    // opens/reveals the requested view - one click starts a preview in a
-    // specific mode instead of needing to set the theme first separately.
-    const openPreviewWithTheme = async (viewColumn: vscode.ViewColumn, mode: PreviewMode, theme: string, uri?: vscode.Uri) => {
-        await PreviewTheme.setTheme(theme);
-        utilities.init(viewColumn, mode, uri);
-    };
-    const PREVIEW_THEME_COMMANDS: { id: string; viewColumn: vscode.ViewColumn; mode: PreviewMode; theme: string }[] = [
-        { id: 'sidePreviewAuto', viewColumn: vscode.ViewColumn.Two, mode: 'side', theme: Constants.PreviewTheme.AUTO },
-        { id: 'sidePreviewLight', viewColumn: vscode.ViewColumn.Two, mode: 'side', theme: Constants.PreviewTheme.LIGHT },
-        { id: 'sidePreviewDark', viewColumn: vscode.ViewColumn.Two, mode: 'side', theme: Constants.PreviewTheme.DARK },
-        { id: 'fullPreviewAuto', viewColumn: vscode.ViewColumn.One, mode: 'full', theme: Constants.PreviewTheme.AUTO },
-        { id: 'fullPreviewLight', viewColumn: vscode.ViewColumn.One, mode: 'full', theme: Constants.PreviewTheme.LIGHT },
-        { id: 'fullPreviewDark', viewColumn: vscode.ViewColumn.One, mode: 'full', theme: Constants.PreviewTheme.DARK }
-    ];
-    for (const { id, viewColumn, mode, theme } of PREVIEW_THEME_COMMANDS) {
-        context.subscriptions.push(
-            vscode.commands.registerCommand(`extension.${id}`, (uri?: vscode.Uri) => openPreviewWithTheme(viewColumn, mode, theme, uri))
-        );
-    }
 }
 
 export function deactivate() {}

@@ -54,12 +54,13 @@ export default class Utilities {
         const document = await this.resolveHtmlDocument(uri, true);
         if (!document) { return; }
 
-        // Reveal an existing panel for this exact mode, or a custom-editor
-        // preview (which already shows this document live), instead of
-        // opening a redundant duplicate.
-        const existing = this._registry.get(document.uri, mode) ?? this._registry.get(document.uri, 'custom');
+        // Reuse a preview of this file (or the one side preview, which follows
+        // the file being edited) rather than opening a duplicate.
+        const existing = this._registry.find(mode, document.uri) ?? this._registry.find('custom', document.uri) ??
+            (mode === 'side' ? this._registry.find('side') : undefined);
         if (existing) {
-            existing.reveal(viewColumn);
+            existing.panel.reveal(viewColumn);
+            existing.manager.show(document);
             return;
         }
 
@@ -69,7 +70,6 @@ export default class Utilities {
             viewColumn,
             { ...previewWebviewOptions(document), retainContextWhenHidden: true }
         );
-
-        this._registry.register(mode, panel, new PreviewManager(panel, document, mode), this._onPanelStateChange);
+        this._registry.register({ panel, mode, manager: new PreviewManager(panel, document, mode) }, this._onPanelStateChange);
     }
 }
