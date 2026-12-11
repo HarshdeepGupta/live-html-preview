@@ -11,6 +11,7 @@
 - Files a page uses update the preview. A linked stylesheet applies as you type in it, before saving, and an image or other file updates when it changes on disk. Neither reloads the page or moves your scroll position, and files the page doesn't use are ignored. (#52)
 - Commands and shortcuts match VS Code's Markdown preview: `Ctrl+K V` opens the preview to the side, `Ctrl+Shift+V` opens it in place and toggles back to the source, and "Show Source" opens the page's file. The side preview follows the HTML file you're editing instead of opening one per file. The `ctrl+q` shortcuts and the six themed entries in the right-click menu are gone; the theme is one click away on the preview's toolbar. (#58)
 - Untitled HTML documents preview, with relative paths resolved from the workspace folder, and `.htm`, `.xhtml` and `.shtml` files can be reopened as a preview like `.html` files. (#57)
+- Nothing fails silently any more. If a command fails, it says why, with a **Show Log** button, and Output > Live HTML Preview logs each page the preview loads and anything that went wrong. (#59)
 - Scripts from the previewed page are still blocked. Only the preview's own scripts are allowed to run, enforced by a Content Security Policy.
 
 ## 0.4.0 - 2026-07-06

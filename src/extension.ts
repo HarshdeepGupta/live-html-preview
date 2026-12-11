@@ -6,8 +6,10 @@ import HTMLPreviewCustomEditorProvider from './HTMLPreviewCustomEditorProvider'
 import PreviewPanelRegistry from './PreviewPanelRegistry'
 import * as Constants from './Constants'
 import * as PreviewTheme from './PreviewTheme'
+import { log, command } from './log'
 
 export function activate(context: vscode.ExtensionContext) {
+    context.subscriptions.push(log);
 
     const statusBarItem = new StatusBarItem();
     context.subscriptions.push(statusBarItem);
@@ -32,23 +34,16 @@ export function activate(context: vscode.ExtensionContext) {
     );
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('extension.sidePreview', (uri?: vscode.Uri) => {
-            utilities.init(vscode.ViewColumn.Two, 'side', uri);
-        })
-    );
-
-    context.subscriptions.push(
-        vscode.commands.registerCommand('extension.fullPreview', (uri?: vscode.Uri) => {
-            utilities.init(vscode.ViewColumn.One, 'full', uri);
-        })
+        command('extension.sidePreview', (uri?: vscode.Uri) => utilities.init(vscode.ViewColumn.Two, 'side', uri)),
+        command('extension.fullPreview', (uri?: vscode.Uri) => utilities.init(vscode.ViewColumn.One, 'full', uri))
     );
 
     context.subscriptions.push(
         // uri is only supplied when invoked from explorer/context (right-clicking
         // a file that may not be the active editor); other invocations (editor
         // context menu, keybinding, Command Palette) fall back to the active editor.
-        vscode.commands.registerCommand('extension.inBrowser', async (uri?: vscode.Uri) => {
-            const document = await utilities.resolveHtmlDocument(uri, true);
+        command('extension.inBrowser', async (uri?: vscode.Uri) => {
+            const document = await utilities.resolveHtmlDocument(uri);
             if (!document) { return; }
 
             const targetUri = document.uri;
@@ -62,8 +57,8 @@ export function activate(context: vscode.ExtensionContext) {
                 try {
                     await vscode.commands.executeCommand('simpleBrowser.show', targetUri.toString());
                     return;
-                } catch {
-                    // fall through to openExternal
+                } catch (e) {
+                    log.warn(`Simple Browser failed, so opening in the external browser: ${e}`);
                 }
             }
             await vscode.env.openExternal(targetUri);
@@ -71,11 +66,11 @@ export function activate(context: vscode.ExtensionContext) {
     );
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('extension.showSource', () => registry.active()?.manager.showSource())
+        command('extension.showSource', () => registry.active()?.manager.showSource())
     );
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('extension.setPreviewTheme', async () => {
+        command('extension.setPreviewTheme', async () => {
             const current = PreviewTheme.getTheme();
 
             const options: (vscode.QuickPickItem & { value: string })[] = [
@@ -94,7 +89,7 @@ export function activate(context: vscode.ExtensionContext) {
     );
 
     context.subscriptions.push(
-        vscode.commands.registerCommand('extension.cyclePreviewTheme', () => PreviewTheme.cycleTheme())
+        command('extension.cyclePreviewTheme', () => PreviewTheme.cycleTheme())
     );
 }
 

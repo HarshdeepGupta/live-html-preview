@@ -17,6 +17,7 @@ test('Markdown preview shortcuts work for HTML, and leave Markdown alone', async
     await vscode.page.keyboard.press('Control+Shift+V');
     await expect(vscode.page.locator('.tab.active')).toContainText('Preview: report.html');
     await expect(vscode.page.locator('.editor-group-container')).toHaveCount(1);
+    await vscode.preview('Q3 Report');
     await vscode.page.keyboard.press('Control+Shift+V');
     await expect(vscode.page.locator('.tab.active')).toHaveText(/^report\.html/);
 

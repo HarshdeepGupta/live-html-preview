@@ -33,7 +33,7 @@ export default class StatusBarItem {
     }
 
     updateStatusbar() {
-        const isHtml = !!vscode.window.activeTextEditor && this._utilities.checkDocumentIsHTML(false);
+        const isHtml = !!vscode.window.activeTextEditor && this._utilities.checkDocumentIsHTML();
         if (!isHtml && !this._isPreviewPanelActive()) {
             this._previewItem.hide();
             this._themeItem.hide();

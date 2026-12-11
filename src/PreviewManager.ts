@@ -4,6 +4,7 @@ import * as path from 'path'
 import HTMLDocumentContentProvider, { pageFolder } from './HTMLDocumentContentProvider'
 import * as Constants from './Constants'
 import * as PreviewTheme from './PreviewTheme'
+import { log } from './log'
 import type { PreviewMode } from './PreviewPanelRegistry'
 
 // Scripts are enabled for the preview's own runtime only; the CSP blocks the
@@ -45,6 +46,7 @@ export default class PreviewManager {
                     this.updatePreview();
                     if (this._fragment !== undefined) { this.scrollTo(this._fragment); }
                 } else if (message?.type === 'morphFailed') {
+                    log.warn(`Couldn't update ${this.name} in place, so reloaded it: ${message.error}`);
                     this.render();
                 } else if (message?.type === 'reload') {
                     this.render();
@@ -93,6 +95,7 @@ export default class PreviewManager {
     }
 
     get document(): vscode.TextDocument { return this._htmlProvider.document; }
+    private get name(): string { return vscode.workspace.asRelativePath(this.document.uri); }
 
     // A link to another local page shows that page here, live, and in the
     // editor beside it if the current page is open there. A custom editor is
@@ -110,6 +113,7 @@ export default class PreviewManager {
         try {
             page = await vscode.workspace.openTextDocument(uri);
         } catch {
+            log.warn(`Link to a missing file: ${uri}`);
             vscode.window.showWarningMessage(`Live HTML Preview: can't find ${vscode.workspace.asRelativePath(uri)}.`);
             return;
         }
@@ -181,6 +185,7 @@ export default class PreviewManager {
     // identical to what it shows, so each load is numbered.
     private render() {
         this._ready = false;
+        log.info(`Loading ${this.name} (${this._mode} preview)`);
         this._panel.webview.html = `${this._htmlProvider.generateHTML()}<!-- ${++this._loads} -->`;
     }
 
