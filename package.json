@@ -169,6 +169,15 @@
                 "selector": [
                     {
                         "filenamePattern": "*.html"
+                    },
+                    {
+                        "filenamePattern": "*.htm"
+                    },
+                    {
+                        "filenamePattern": "*.xhtml"
+                    },
+                    {
+                        "filenamePattern": "*.shtml"
                     }
                 ],
                 "priority": "option"
@@ -220,6 +229,7 @@
         "watch:esbuild": "node esbuild.js --watch",
         "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
         "package": "npm run check-types && node esbuild.js --production",
+        "pretest": "npm run compile",
         "test": "playwright test -c e2e"
     },
     "devDependencies": {

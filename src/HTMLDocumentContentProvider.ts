@@ -24,6 +24,12 @@ const MARKUP = /<style\b[^>]*>[\s\S]*?<\/style\s*>|<[a-z][^>]*>/gi;
 const ROOT_URL = /(\b(?:src|href|poster)\s*=\s*["']?|url\(\s*["']?|@import\s+["'])\/(?!\/)/gi;
 const SRCSET = /(\bsrcset\s*=\s*(["']))(.*?)\2/gis;
 
+// Where a page's relative URLs start: its own folder, or for an untitled page
+// the workspace folder, if there is one.
+export function pageFolder(document: vscode.TextDocument): vscode.Uri | undefined {
+    return document.isUntitled ? vscode.workspace.workspaceFolders?.[0].uri : vscode.Uri.joinPath(document.uri, '..');
+}
+
 export default class HTMLDocumentContentProvider {
 
     private _document: vscode.TextDocument;
@@ -43,24 +49,23 @@ export default class HTMLDocumentContentProvider {
 
     get document(): vscode.TextDocument { return this._document; }
 
-    // The page's folder and its site root, as webview URLs ending in '/'.
-    private get folder(): string {
-        return `${this._webview.asWebviewUri(vscode.Uri.joinPath(this._document.uri, '..'))}/`;
-    }
-    private get siteRoot(): string {
-        return `${this._webview.asWebviewUri(this.siteFolder)}/`;
+    // Where the site lives: the workspace folder, or else the page's folder.
+    get siteFolder(): vscode.Uri | undefined {
+        return vscode.workspace.getWorkspaceFolder(this._document.uri)?.uri ?? pageFolder(this._document);
     }
 
-    // Where the site lives: the workspace folder, or else the page's folder.
-    get siteFolder(): vscode.Uri {
-        return vscode.workspace.getWorkspaceFolder(this._document.uri)?.uri ?? vscode.Uri.joinPath(this._document.uri, '..');
+    // A folder as a webview URL ending in '/'.
+    private url(folder: vscode.Uri): string {
+        return `${this._webview.asWebviewUri(folder)}/`;
     }
 
     // Maps a local URL the page links to back to the file it stands for.
-    resolveLink(url: string): vscode.Uri {
-        const from = decodeURIComponent(new URL(this.folder).pathname);
+    resolveLink(url: string): vscode.Uri | undefined {
+        const folder = pageFolder(this._document);
+        if (!folder) { return undefined; }
+        const from = decodeURIComponent(new URL(this.url(folder)).pathname);
         const to = decodeURIComponent(new URL(url).pathname);
-        return vscode.Uri.joinPath(this._document.uri, '..', path.posix.relative(from, to));
+        return vscode.Uri.joinPath(folder, path.posix.relative(from, to));
     }
 
     generateHTML(): string {
@@ -99,19 +104,22 @@ export default class HTMLDocumentContentProvider {
             `<script nonce="${this._nonce}">document.getElementById('_defaultStyles')?.remove()</script>` +
             `<style>@layer live-html-preview { :root:not([data-page-background]) > body { background-color: Canvas } }</style>` +
             `<script defer nonce="${this._nonce}" src="${src}"></script>` +
-            `<base href="${this.baseHref(html)}">`;
+            this.base(html);
         const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
         const at = doctype ? doctype[0].length : 0;
         return html.slice(0, at) + header + html.slice(at);
     }
 
-    private baseHref(html: string): string {
+    private base(html: string): string {
+        const folder = pageFolder(this._document);
+        if (!folder) { return ''; }
         const own = /<base\b[^>]*?\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(html)?.[1];
-        return own ? new URL(own, this.folder).href : this.folder;
+        return `<base href="${new URL(own ?? '', this.url(folder)).href}">`;
     }
 
     private withSiteRoot(html: string): string {
-        const root = this.siteRoot;
+        if (!this.siteFolder) { return html; }
+        const root = this.url(this.siteFolder);
         const toRoot = (list: string) => list.replace(/(^|,)(\s*)\/(?!\/)/g, (_m, sep, space) => sep + space + root);
         return html.replace(MARKUP, markup => markup
             .replace(ROOT_URL, (_m, before) => before + root)
