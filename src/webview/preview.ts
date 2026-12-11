@@ -125,8 +125,8 @@ window.addEventListener('message', ({ data }) => {
                 beforeAttributeUpdated: (name, el, action) => action !== 'remove' || !keepAttribute(name, el),
             },
         });
-    } catch {
-        vscode.postMessage({ type: 'morphFailed' });
+    } catch (e) {
+        vscode.postMessage({ type: 'morphFailed', error: String(e) });
         return;
     }
     syncPageBackground();
