@@ -4,6 +4,7 @@
 
 ### Changed
 - The preview now updates in place as you type instead of reloading the page. Your scroll position stays put, edits above what you're reading no longer push it around, writing at the end of a page keeps the end in view, and sections you've opened (`<details>`) stay open. (#50)
+- In `auto`, pages now look exactly as they do in a browser. VS Code used to paint its own text colour, font, padding and background into every preview, so in a dark theme a page with a white card but no text colour was barely readable. Pages now start from the browser's defaults (white page, black text) and their own styles, including dark-mode CSS, take it from there. (#61)
 - Scripts from the previewed page are still blocked. The preview's own small update script is the only one allowed to run, enforced by a Content Security Policy.
 
 ## 0.4.0 - 2026-07-06

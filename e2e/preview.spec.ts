@@ -69,22 +69,35 @@ test('scripts from the previewed page stay blocked', async ({ vscode }) => {
     }
 });
 
-test('updates keep the styling VS Code gives the preview', async ({ vscode }) => {
-    await vscode.open('hostile.html');
+test('pages look the way a browser shows them, before and after edits', async ({ vscode }) => {
+    await vscode.open('invoice.html');
     await vscode.command('Show side preview');
     const preview = await vscode.preview();
     const look = () => preview.evaluate(() => {
         const s = getComputedStyle(document.body);
-        return { color: s.color, font: s.fontFamily, padding: s.paddingLeft };
+        return { color: s.color, background: s.backgroundColor, margin: s.marginLeft, padding: s.paddingLeft, font: s.fontFamily };
     });
-    // VS Code's default webview style gives an unstyled page 20px side padding.
+    // Browser defaults: black on white, 8px margin - not VS Code's theme
+    // colour, font and 20px padding, even in a dark VS Code theme.
     const before = await look();
-    expect(before.padding).toBe('20px');
+    expect(before).toMatchObject({ color: 'rgb(0, 0, 0)', background: 'rgb(255, 255, 255)', margin: '8px', padding: '0px' });
+    expect(before.font).not.toContain(await preview.evaluate(() =>
+        getComputedStyle(document.documentElement).getPropertyValue('--vscode-font-family').split(',')[0].trim()));
+    await vscode.snap('7-unstyled-page');
 
-    await vscode.typeBefore('</h1>', ' (edited)');
-    await expect(preview.locator('h1')).toContainText('(edited)');
-
+    await vscode.typeBefore('</h1>', ' (paid)');
+    await expect(preview.locator('h1')).toContainText('(paid)');
     expect(await look()).toEqual(before);
+});
+
+test('a background set on <html> is not covered up', async ({ vscode }) => {
+    await vscode.open('dark-site.html');
+    await vscode.command('Show side preview');
+    const preview = await vscode.preview();
+
+    await expect(preview.locator('html')).toHaveCSS('background-color', 'rgb(20, 22, 26)');
+    await expect(preview.locator('body')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await vscode.snap('8-background-on-html');
 });
 
 test('theme changes apply in place', async ({ vscode }) => {

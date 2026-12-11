@@ -38,12 +38,23 @@ export default class HTMLDocumentContentProvider {
     // only allows scripts carrying this preview's nonce: the runtime runs, but
     // every <script>, inline handler and javascript: URL from the page is
     // blocked - the same guarantee as when the webview had scripts disabled.
+    //
+    // The header also makes the page render as it would in a browser. VS Code
+    // gives every webview its own text colour, font, padding and transparent
+    // background (the #_defaultStyles sheet); the inline script drops that
+    // before anything paints. A webview's canvas is still transparent, though,
+    // where a browser's is white, so the lowest-priority layer gives <body>
+    // the browser's Canvas colour, which, like any body background, spreads
+    // over the whole page. Any background the page sets wins over it; the
+    // runtime turns it off when the page puts its background on <html>.
     private withRuntime(html: string): string {
         const ext = vscode.extensions.getExtension(Constants.ExtensionConstants.EXTENSION_ID);
         if (!ext) { return html; }
         const src = this._webview.asWebviewUri(vscode.Uri.joinPath(ext.extensionUri, 'dist', 'preview.js'));
         const header =
             `<meta http-equiv="Content-Security-Policy" content="script-src 'nonce-${this._nonce}'; object-src 'none'">` +
+            `<script nonce="${this._nonce}">document.getElementById('_defaultStyles')?.remove()</script>` +
+            `<style>@layer live-html-preview { :root:not([data-page-background]) > body { background-color: Canvas } }</style>` +
             `<script defer nonce="${this._nonce}" src="${src}"></script>`;
         const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
         const at = doctype ? doctype[0].length : 0;
@@ -71,7 +82,7 @@ export default class HTMLDocumentContentProvider {
         return html + this.themeOverrideStyle() + this.customStylesheetLink();
     }
 
-    // "auto" (default) injects nothing, so the page's own CSS - including any
+    // "auto" (default) adds nothing beyond the browser defaults (see withRuntime), so the page's own CSS - including any
     // dark-mode styling it defines - renders exactly as a real browser would.
     // "light"/"dark" are an explicit, user-chosen override (liveHtmlPreview.previewTheme
     // setting, or the "Set preview theme" command) that force a plain background,

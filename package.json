@@ -237,7 +237,7 @@
                         "dark"
                     ],
                     "enumDescriptions": [
-                        "Show the page exactly as authored - its own styles (including any dark-mode CSS) win, like a real browser.",
+                        "Show the page exactly as a browser would: browser defaults (white page, black text) under the page's own styles, including any dark-mode CSS.",
                         "Force a plain white background and black text, regardless of the page's own styling.",
                         "Force a plain black background and white text, regardless of the page's own styling."
                     ],
