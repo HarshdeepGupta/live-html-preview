@@ -1,7 +1,7 @@
 'use strict'
 import * as vscode from 'vscode'
 import PreviewManager from './PreviewManager'
-import { buildLocalResourceRoots } from './Utilities'
+import { previewWebviewOptions } from './Utilities'
 import PreviewPanelRegistry from './PreviewPanelRegistry'
 
 // Lets users reach the preview via "Reopen Editor With... -> Live HTML Preview"
@@ -26,10 +26,7 @@ export default class HTMLPreviewCustomEditorProvider implements vscode.CustomTex
     resolveCustomTextEditor(document: vscode.TextDocument, webviewPanel: vscode.WebviewPanel): void {
         // enableScripts/localResourceRoots can't be set via registerCustomEditorProvider's
         // options, only here on the resolved panel's webview.
-        webviewPanel.webview.options = {
-            enableScripts: false,
-            localResourceRoots: buildLocalResourceRoots(document)
-        };
+        webviewPanel.webview.options = previewWebviewOptions(document);
         this._registry.register(document.uri, 'custom', webviewPanel, this._onPanelStateChange);
         new PreviewManager(webviewPanel, document);
     }

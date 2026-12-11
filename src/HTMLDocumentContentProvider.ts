@@ -1,6 +1,7 @@
 "use strict"
 import * as vscode from 'vscode'
 import * as path from "path";
+import { randomBytes } from 'crypto';
 import * as Constants from './Constants'
 import * as PreviewTheme from './PreviewTheme'
 
@@ -8,6 +9,9 @@ export default class HTMLDocumentContentProvider {
 
     private _document: vscode.TextDocument;
     private _webview: vscode.Webview;
+    // One nonce per preview, so every version of the page carries an identical
+    // runtime header and the webview's DOM morph leaves it untouched.
+    private _nonce = randomBytes(16).toString('base64');
     // Caches the (expensive, whole-document-regex) link-rewritten body keyed
     // by document version, so a re-render triggered by a config-only change
     // (theme/customCss toggle) doesn't redundantly re-run it - only the two
@@ -25,7 +29,25 @@ export default class HTMLDocumentContentProvider {
             this._cachedBody = this.fixLinks(this._document.getText());
             this._cachedVersion = this._document.version;
         }
-        return this.addStyles(this._cachedBody!);
+        return this.withRuntime(this.addStyles(this._cachedBody!));
+    }
+
+    // Puts a CSP and the preview runtime (dist/preview.js) first in the page,
+    // right after any doctype (anything earlier would force quirks mode), so
+    // the policy is in force before the page's own markup is parsed. The CSP
+    // only allows scripts carrying this preview's nonce: the runtime runs, but
+    // every <script>, inline handler and javascript: URL from the page is
+    // blocked - the same guarantee as when the webview had scripts disabled.
+    private withRuntime(html: string): string {
+        const ext = vscode.extensions.getExtension(Constants.ExtensionConstants.EXTENSION_ID);
+        if (!ext) { return html; }
+        const src = this._webview.asWebviewUri(vscode.Uri.joinPath(ext.extensionUri, 'dist', 'preview.js'));
+        const header =
+            `<meta http-equiv="Content-Security-Policy" content="script-src 'nonce-${this._nonce}'; object-src 'none'">` +
+            `<script defer nonce="${this._nonce}" src="${src}"></script>`;
+        const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
+        const at = doctype ? doctype[0].length : 0;
+        return html.slice(0, at) + header + html.slice(at);
     }
 
     // Rewrite relative src/href attributes to webview-safe URIs so local

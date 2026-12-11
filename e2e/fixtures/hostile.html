@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hostile page</title>
+    <script>document.documentElement.dataset.ran = 'head-script';</script>
+</head>
+<body>
+    <h1>Scripts in this page must not run</h1>
+    <p id="status">no page script ran</p>
+    <script>document.getElementById('status').textContent = 'inline script RAN';</script>
+    <img src="missing.png" alt="" onerror="document.getElementById('status').textContent = 'onerror handler RAN'">
+    <iframe id="srcdoc" srcdoc="<p id=s>no script</p><script>document.getElementById('s').textContent='srcdoc script RAN'</script>"></iframe>
+    <iframe id="data" src="data:text/html,<p id=s>no script</p><script>document.getElementById('s').textContent='data: script RAN'</script>"></iframe>
+</body>
+</html>

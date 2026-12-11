@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The preview now updates in place as you type instead of reloading the page. Your scroll position stays put, edits above what you're reading no longer push it around, writing at the end of a page keeps the end in view, and sections you've opened (`<details>`) stay open. (#50)
+- Scripts from the previewed page are still blocked. The preview's own small update script is the only one allowed to run, enforced by a Content Security Policy.
+
 ## 0.4.0 - 2026-07-06
 
 First update since 2017 - a full modernization pass. If you're upgrading from 0.3.0, everything below is new.

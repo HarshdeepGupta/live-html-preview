@@ -11,3 +11,6 @@ esbuild.js
 vsc-extension-quickstart.md
 MODERNIZATION.md
 preview-test.html
+e2e/**
+.vscode-test/**
+test-results/**

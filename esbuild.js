@@ -19,26 +19,28 @@ const watchPlugin = {
     }
 };
 
-async function main() {
-    const ctx = await esbuild.context({
-        entryPoints: ['src/extension.ts'],
-        bundle: true,
-        format: 'cjs',
-        platform: 'node',
-        outfile: 'dist/extension.js',
-        external: ['vscode'],
-        minify: production,
-        sourcemap: !production,
-        sourcesContent: false,
-        logLevel: 'silent',
-        plugins: [watchPlugin]
-    });
+// Two bundles: the extension itself (Node, extension host) and the preview
+// runtime that runs inside the webview (browser; see src/webview/preview.ts).
+const shared = {
+    bundle: true,
+    minify: production,
+    sourcemap: !production,
+    sourcesContent: false,
+    logLevel: 'silent',
+    plugins: [watchPlugin]
+};
+const builds = [
+    { ...shared, entryPoints: ['src/extension.ts'], format: 'cjs', platform: 'node', outfile: 'dist/extension.js', external: ['vscode'] },
+    { ...shared, entryPoints: ['src/webview/preview.ts'], format: 'iife', platform: 'browser', outfile: 'dist/preview.js' }
+];
 
+async function main() {
+    const contexts = await Promise.all(builds.map((options) => esbuild.context(options)));
     if (watch) {
-        await ctx.watch();
+        await Promise.all(contexts.map((ctx) => ctx.watch()));
     } else {
-        await ctx.rebuild();
-        await ctx.dispose();
+        await Promise.all(contexts.map((ctx) => ctx.rebuild()));
+        await Promise.all(contexts.map((ctx) => ctx.dispose()));
     }
 }
 
