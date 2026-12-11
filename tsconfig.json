@@ -11,6 +11,8 @@
     "exclude": [
         "node_modules",
         "out",
-        "test"
+        "test",
+        "e2e",
+        "src/webview"
     ]
 }

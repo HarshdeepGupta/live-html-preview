@@ -20,7 +20,7 @@ Live, side-by-side preview of HTML files right inside VS Code - no browser tab, 
 If a HTML file is open, two icons appear on the Status Bar in the bottom left: one to open the side preview, and one showing the current preview theme. The theme item stays visible and accurate whenever a preview panel is focused too, not just its source file.
 
 ### Preview theme (auto / light / dark)
-`auto` (the default) shows the previewed page exactly as authored, including its own dark-mode CSS, like a real browser would. `light`/`dark` force a plain background regardless of the page's own styling. `liveHtmlPreview.previewTheme` is a global setting, so it persists across restarts/sessions and applies to every workspace unless overridden. Switch between them however's convenient:
+`auto` (the default) shows the previewed page exactly as a browser would: the browser's default look (white page, black text) under the page's own styles, including its own dark-mode CSS. Your VS Code theme never leaks into the page. `light`/`dark` force a plain background regardless of the page's own styling. `liveHtmlPreview.previewTheme` is a global setting, so it persists across restarts/sessions and applies to every workspace unless overridden. Switch between them however's convenient:
 * click the theme icon in the *preview tab's own* toolbar to cycle Auto -> Light -> Dark -> Auto, or alt-click it to pick directly from a list
 * click the theme item in the Status Bar to cycle
 * use the keybinding 'ctrl+q t' from the source file to cycle

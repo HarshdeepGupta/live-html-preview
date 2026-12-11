@@ -237,7 +237,7 @@
                         "dark"
                     ],
                     "enumDescriptions": [
-                        "Show the page exactly as authored - its own styles (including any dark-mode CSS) win, like a real browser.",
+                        "Show the page exactly as a browser would: browser defaults (white page, black text) under the page's own styles, including any dark-mode CSS.",
                         "Force a plain white background and black text, regardless of the page's own styling.",
                         "Force a plain black background and white text, regardless of the page's own styling."
                     ],
@@ -250,16 +250,20 @@
     "scripts": {
         "vscode:prepublish": "npm run package",
         "compile": "npm run check-types && node esbuild.js",
-        "check-types": "tsc --noEmit",
+        "check-types": "tsc --noEmit && tsc -p src/webview",
         "watch": "npm-run-all -p watch:*",
         "watch:esbuild": "node esbuild.js --watch",
         "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-        "package": "npm run check-types && node esbuild.js --production"
+        "package": "npm run check-types && node esbuild.js --production",
+        "test": "playwright test -c e2e"
     },
     "devDependencies": {
+        "@playwright/test": "^1.63.0",
         "@types/node": "^16.0.0",
         "@types/vscode": "^1.85.0",
+        "@vscode/test-electron": "^3.1.0",
         "esbuild": "^0.28.0",
+        "idiomorph": "^0.8.0",
         "npm-run-all": "^4.1.5",
         "typescript": "^5.0.0"
     }

@@ -13,13 +13,27 @@ export default class PreviewManager {
     // Cached instead of read on every keystroke (scheduleUpdate is the hottest
     // path in the extension); refreshed only when this specific setting changes.
     private _debounceDelay: number;
+    // True once the webview's runtime (src/webview/preview.ts) is listening.
+    // Until then edits aren't sent; its "ready" message triggers a catch-up.
+    private _ready = false;
 
     constructor(panel: vscode.WebviewPanel, document: vscode.TextDocument) {
         this._panel = panel;
         this._htmlProvider = new HTMLDocumentContentProvider(document, panel.webview);
         this._debounceDelay = this.readDebounceDelay();
 
-        this.updatePreview();
+        this.render();
+
+        this._disposables.push(
+            panel.webview.onDidReceiveMessage((message) => {
+                if (message?.type === 'ready') {
+                    this._ready = true;
+                    this.updatePreview();
+                } else if (message?.type === 'morphFailed') {
+                    this.render();
+                }
+            })
+        );
 
         this._disposables.push(
             vscode.workspace.onDidChangeTextDocument((e) => {
@@ -60,8 +74,18 @@ export default class PreviewManager {
         this._debounceTimer = setTimeout(() => this.updatePreview(), this._debounceDelay);
     }
 
-    private updatePreview() {
+    // Full page load. Only used for the first render (and to recover if the
+    // webview ever fails to apply an update) - it resets scroll and reloads
+    // every image, which is exactly what in-place updates avoid.
+    private render() {
+        this._ready = false;
         this._panel.webview.html = this._htmlProvider.generateHTML();
+    }
+
+    // Sends the new version of the page for the webview to morph in place.
+    private updatePreview() {
+        if (!this._ready) { return; }
+        this._panel.webview.postMessage({ type: 'update', html: this._htmlProvider.generateHTML() });
     }
 
     dispose() {
