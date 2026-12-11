@@ -5,6 +5,18 @@ import { randomBytes } from 'crypto';
 import * as Constants from './Constants'
 import * as PreviewTheme from './PreviewTheme'
 
+// The Dark theme, for reading at night. Recolouring a page by hand (a black
+// background, white text) breaks any part the page styles itself, like a white
+// card whose text would turn white too. Instead the whole page is inverted
+// with hues kept (invert + a 180deg hue turn), which keeps every part of it
+// readable, softened to a dark grey rather than pure black. Images, video and
+// embeds are turned back so they look as they should, and pages that are
+// already dark (data-light-page is set by the preview runtime) are left alone.
+const MEDIA = 'img, video, canvas, iframe, embed, object, [style*="url("]';
+const DIM_LIGHT_PAGES =
+    `:root[data-light-page] { filter: invert(0.88) hue-rotate(180deg) !important; }` +
+    `:root[data-light-page] :is(${MEDIA}):not(:is(${MEDIA}) *) { filter: invert(1) hue-rotate(180deg) !important; }`;
+
 export default class HTMLDocumentContentProvider {
 
     private _document: vscode.TextDocument;
@@ -82,11 +94,10 @@ export default class HTMLDocumentContentProvider {
         return html + this.themeOverrideStyle() + this.customStylesheetLink();
     }
 
-    // "auto" (default) adds nothing beyond the browser defaults (see withRuntime), so the page's own CSS - including any
-    // dark-mode styling it defines - renders exactly as a real browser would.
-    // "light"/"dark" are an explicit, user-chosen override (liveHtmlPreview.previewTheme
-    // setting, or the "Set preview theme" command) that force a plain background,
-    // via !important so they win regardless of the page's own rules.
+    // "auto" (default) adds nothing beyond the browser defaults (see withRuntime),
+    // so the page's own CSS - including any dark-mode styling - renders exactly
+    // as a real browser would. "light"/"dark" are user-chosen overrides
+    // (liveHtmlPreview.previewTheme, or the theme toggle on the preview tab).
     private themeOverrideStyle(): string {
         const theme = PreviewTheme.getTheme();
 
@@ -94,7 +105,7 @@ export default class HTMLDocumentContentProvider {
             return `\n<style>html, body { background: #fff !important; color: #000 !important; }</style>`;
         }
         if (theme === Constants.PreviewTheme.DARK) {
-            return `\n<style>html, body { background: #000 !important; color: #fff !important; }</style>`;
+            return `\n<style>${DIM_LIGHT_PAGES}</style>`;
         }
         return "";
     }
