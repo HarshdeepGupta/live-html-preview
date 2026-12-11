@@ -1,5 +1,5 @@
 import { Frame } from '@playwright/test';
-import { test, expect } from './vscode';
+import { test, expect, VSCode } from './vscode';
 
 // Set on the preview's window before an edit: it only survives if the page was
 // updated in place rather than reloaded.
@@ -100,18 +100,50 @@ test('a background set on <html> is not covered up', async ({ vscode }) => {
     await vscode.snap('8-background-on-html');
 });
 
+async function setTheme(vscode: VSCode, theme: string) {
+    await vscode.command('Set preview theme');
+    await vscode.page.locator('.quick-input-widget input[placeholder="Select a preview theme"]').waitFor();
+    await vscode.page.keyboard.type(theme);
+    await vscode.page.keyboard.press('Enter');
+}
+
 test('theme changes apply in place', async ({ vscode }) => {
     await vscode.open('report.html');
     await vscode.command('Show side preview');
     const preview = await vscode.preview();
     await mark(preview);
 
-    await vscode.command('Set preview theme');
-    await vscode.page.locator('.quick-input-widget input[placeholder="Select a preview theme"]').waitFor();
-    await vscode.page.keyboard.type('Dark');
-    await vscode.page.keyboard.press('Enter');
-
-    await expect(preview.locator('body')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+    await setTheme(vscode, 'Light');
+    await expect(preview.locator('body')).toHaveCSS('color', 'rgb(0, 0, 0)');
     expect(await marked(preview)).toBe(true);
-    await vscode.snap('6-dark-theme');
+});
+
+test('dark theme dims light pages and keeps images and dark pages as they are', async ({ vscode }) => {
+    await vscode.open('invoice.html');
+    await vscode.command('Show side preview');
+    let preview = await vscode.preview();
+    await mark(preview);
+    await setTheme(vscode, 'Dark');
+
+    // The whole page is dimmed, so the white card and its text stay readable.
+    await expect(preview.locator('html')).toHaveCSS('filter', /invert\(0\.88\)/);
+    expect(await marked(preview)).toBe(true);
+    await vscode.snap('9-dark-light-page');
+
+    // Images are turned back so they look as they should.
+    await vscode.command('View: Close All Editors');
+    await vscode.open('report.html');
+    await vscode.command('Show side preview');
+    preview = await vscode.preview();
+    await expect(preview.locator('html')).toHaveCSS('filter', /invert\(0\.88\)/);
+    await expect(preview.locator('header img')).toHaveCSS('filter', /invert\(1\)/);
+    await vscode.snap('10-dark-images');
+
+    // A page that is already dark is left alone.
+    await vscode.command('View: Close All Editors');
+    await vscode.open('dark-site.html');
+    await vscode.command('Show side preview');
+    preview = await vscode.preview();
+    await expect(preview.locator('html')).toHaveCSS('filter', 'none');
+    await vscode.snap('11-dark-dark-page');
 });

@@ -23,15 +23,29 @@ const keepAttribute = (name: string, el: Element) =>
     // A <details> the reader opened stays open while the author types.
     (name === 'open' && el.localName === 'details');
 
-// The extension paints a browser's white canvas by giving <body> a default
-// background, which spreads over the page. A page that sets its background on
-// <html> instead would get a white box over it, so flag that case to turn the
-// default off. Rechecked whenever styles can change: after each update and
-// whenever a stylesheet (or anything else) finishes loading.
+// Facts about the page's background that the extension's stylesheets key off,
+// rechecked whenever styles can change: after each update and whenever a
+// stylesheet (or anything else) finishes loading.
+//  - data-page-background: the page sets its background on <html>. The
+//    browser-white default the extension gives <body> would cover it, so
+//    that default steps aside.
+//  - data-light-page: the page's background is light, so the Dark preview
+//    theme dims it. Pages that are already dark are left alone.
+const paint = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!;
+function isLight(color: string) {
+    paint.fillStyle = '#fff';                  // a transparent page shows white, as in a browser
+    paint.fillRect(0, 0, 1, 1);
+    paint.fillStyle = color;                   // any CSS colour, composited over that white
+    paint.fillRect(0, 0, 1, 1);
+    const [r, g, b] = paint.getImageData(0, 0, 1, 1).data;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 128;
+}
 function syncPageBackground() {
-    const { backgroundColor, backgroundImage } = getComputedStyle(root);
-    root.toggleAttribute('data-page-background',
-        backgroundColor !== 'rgba(0, 0, 0, 0)' || backgroundImage !== 'none');
+    const html = getComputedStyle(root);
+    const ownBackground = html.backgroundColor !== 'rgba(0, 0, 0, 0)' || html.backgroundImage !== 'none';
+    root.toggleAttribute('data-page-background', ownBackground);
+    const canvas = ownBackground ? html.backgroundColor : getComputedStyle(document.body).backgroundColor;
+    root.toggleAttribute('data-light-page', isLight(canvas));
 }
 syncPageBackground();
 document.addEventListener('load', syncPageBackground, true);

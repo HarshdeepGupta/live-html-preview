@@ -239,7 +239,7 @@
                     "enumDescriptions": [
                         "Show the page exactly as a browser would: browser defaults (white page, black text) under the page's own styles, including any dark-mode CSS.",
                         "Force a plain white background and black text, regardless of the page's own styling.",
-                        "Force a plain black background and white text, regardless of the page's own styling."
+                        "Dim light pages for reading in the dark: the page is inverted with its colours' hues kept, images and video stay as they are, and pages that are already dark are left alone."
                     ],
                     "default": "auto",
                     "description": "Controls the preview's background/text color. Can also be changed via the 'Live HTML Preview: Set preview theme' command."
