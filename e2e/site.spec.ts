@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import { Frame } from '@playwright/test';
 import { test, expect } from './vscode';
 
@@ -71,4 +73,30 @@ test('in a "Reopen Editor With" preview, a local page opens in a new one', async
     await preview.locator('#to-page').click();
     await vscode.preview('Page two');
     await expect(vscode.page.locator('.tab.active', { hasText: /^page2\.html/ })).toBeVisible();
+});
+
+test('files the page uses update it: stylesheets as you type, anything else when saved', async ({ vscode }) => {
+    await vscode.open('styled.html');
+    await vscode.command('Show side preview');
+    const preview = await vscode.preview();
+    await preview.evaluate(() => { scrollTo(0, document.body.scrollHeight); (window as any).lhpMark = true; });
+    const marked = () => preview.evaluate(() => (window as any).lhpMark === true);
+
+    // An edit to the linked stylesheet shows before it is saved, without a reload.
+    await vscode.command('View: Focus First Editor Group');
+    await vscode.open('live.css');
+    await vscode.typeBefore('}', 'color: rgb(200, 0, 0); ');
+    await expect(preview.locator('h1')).toHaveCSS('color', 'rgb(200, 0, 0)');
+    expect(await marked()).toBe(true);
+
+    // A file the page doesn't use changes nothing.
+    fs.writeFileSync(path.join(vscode.workspace, 'site', 'notes.txt'), 'unrelated');
+    await vscode.page.waitForTimeout(1500);
+    expect(await marked()).toBe(true);
+
+    // An image replaced on disk shows, and the reader stays where they were.
+    fs.copyFileSync(path.join(vscode.workspace, 'logo.png'), path.join(vscode.workspace, 'site', 'img', 'swap.png'));
+    await expect.poll(() => vscode.preview().then(f => f.locator('#swap').evaluate((img: HTMLImageElement) => img.naturalWidth))).toBeGreaterThan(8);
+    expect(await (await vscode.preview()).evaluate(() => scrollY)).toBeGreaterThan(2000);
+    await vscode.snap('14-linked-files');
 });

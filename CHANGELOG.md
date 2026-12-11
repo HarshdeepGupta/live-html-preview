@@ -8,6 +8,7 @@
 - The `dark` preview theme now dims light pages instead of painting black behind them. The old version forced white text on a black background, which hid text inside any white box the page drew (cards, tables) and left links in dark blue on black. Now the whole page is inverted with its colours' hues kept and softened to a dark grey, images and video stay as they are, and pages that are already dark are left alone.
 - Every file a page refers to now loads: relative paths in any attribute, `srcset`, CSS `url()` and `@import`, and root-relative paths (`/img/logo.png`), resolved from the workspace folder. (#53)
 - Links work as in a browser. A link to another local page shows it in the same preview, still live, and opens it in the editor. In-page anchors scroll, web links open in your browser, and forms no longer replace the live page with a static copy. (#55)
+- Files a page uses update the preview. A linked stylesheet applies as you type in it, before saving, and an image or other file updates when it changes on disk. Neither reloads the page or moves your scroll position, and files the page doesn't use are ignored. (#52)
 - Scripts from the previewed page are still blocked. Only the preview's own scripts are allowed to run, enforced by a Content Security Policy.
 
 ## 0.4.0 - 2026-07-06

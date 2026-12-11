@@ -65,7 +65,44 @@ window.addEventListener('click', event => {
 }, true);
 window.addEventListener('submit', event => event.preventDefault(), true);
 
+// A file the page uses changed. A stylesheet takes its new text in place, so
+// CSS edits show as you type; any other file the page loaded reloads it.
+performance.setResourceTimingBufferSize(10_000);
+const file = (url: string) => { const { origin, pathname } = new URL(url); return origin + decodeURIComponent(pathname); };
+const sameFile = (a: string, b: string) => file(a) === file(b);
+// Every stylesheet whose rules can be read (not, say, a web font's), with the
+// ones it imports.
+function* withImports(sheets: Iterable<CSSStyleSheet>): Generator<CSSStyleSheet> {
+    for (const sheet of sheets) {
+        let rules: CSSRuleList;
+        try { rules = sheet.cssRules; } catch { continue; }
+        yield sheet;
+        for (const rule of rules) {
+            if (rule instanceof CSSImportRule && rule.styleSheet) { yield* withImports([rule.styleSheet]); }
+        }
+    }
+}
+function fileChanged(url: string, css: string | undefined) {
+    const sheets = [...withImports(document.styleSheets)].filter(sheet => sheet.href && sameFile(sheet.href, url));
+    if (css !== undefined && sheets.length) {
+        const next = new CSSStyleSheet();
+        next.replaceSync(css);  // @import rules are skipped here and kept below
+        for (const sheet of sheets) {
+            for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
+                if (!(sheet.cssRules[i] instanceof CSSImportRule)) { sheet.deleteRule(i); }
+            }
+            for (const rule of next.cssRules) { sheet.insertRule(rule.cssText, sheet.cssRules.length); }
+        }
+    } else if (performance.getEntriesByType('resource').some(entry => sameFile(entry.name, url))) {
+        vscode.postMessage({ type: 'reload' });
+    }
+}
+
 window.addEventListener('message', ({ data }) => {
+    if (data?.type === 'file') {
+        fileChanged(data.url, data.css);
+        return;
+    }
     if (data?.type === 'scroll') {
         // Like a browser opening page.html#id: the element, or the top.
         const target = data.id && document.getElementById(data.id);
