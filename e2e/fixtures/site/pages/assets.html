@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Assets</title>
+<style>
+  @import "../css/import.css";
+  #bg-style { background-image: url(../img/dot.png); }
+  div { width: 48px; height: 48px; display: inline-block; }
+  img, video { width: 48px; height: 48px; }
+</style>
+</head>
+<body>
+<h1>Every way a page refers to a file</h1>
+<img id="quoted" src="../img/dot.png" alt="">
+<img id="unquoted" src=../img/dot.png alt="">
+<img id="srcset" srcset="../img/dot.png 1x, ../img/dot.png 2x" alt="">
+<img id="root" src="/logo.png" alt="">
+<img id="root-srcset" srcset="/logo.png 1x, /logo.png 2x" alt="">
+<video id="poster" poster="../img/dot.png"></video>
+<div id="bg-style"></div>
+<div id="bg-attr" style="background-image: url('/logo.png')"></div>
+<div id="bg-import"></div>
+<pre id="code">&lt;img src="/logo.png"&gt; and src="../img/dot.png" stay as written.</pre>
+</body>
+</html>

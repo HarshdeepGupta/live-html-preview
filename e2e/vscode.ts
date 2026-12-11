@@ -51,15 +51,19 @@ export class VSCode {
     }
 
     // The frame holding the previewed page (VS Code nests it inside the
-    // webview's host frame). Looked up fresh, since a full reload replaces it.
-    async preview(): Promise<Frame> {
+    // webview's host frame), or the one whose <h1> reads `heading`. Looked up
+    // fresh, since a full reload replaces it.
+    async preview(heading?: string): Promise<Frame> {
         let frame: Frame | undefined;
         await expect.poll(async () => {
-            frame = this.page.frames().find(f =>
-                f.url().includes('/fake.html') &&
-                f.parentFrame()?.url().includes('extensionId=hdg.live-html-previewer'));
-            return frame && await frame.evaluate(() => document.readyState).catch(() => undefined);
-        }).toBe('complete');
+            for (const f of this.page.frames()) {
+                if (!f.url().includes('/fake.html') || !f.parentFrame()?.url().includes('extensionId=hdg.live-html-previewer')) { continue; }
+                const shown = await f.evaluate(h => document.readyState === 'complete' &&
+                    (!h || document.querySelector('h1')?.textContent === h), heading).catch(() => false);
+                if (shown) { frame = f; return true; }
+            }
+            return false;
+        }).toBe(true);
         return frame!;
     }
 

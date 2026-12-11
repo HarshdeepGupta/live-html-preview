@@ -50,7 +50,28 @@ function syncPageBackground() {
 syncPageBackground();
 document.addEventListener('load', syncPageBackground, true);
 
+// Links. VS Code already scrolls for in-page anchors and opens web links (with
+// its trusted-domain prompt), but it would send links to local files to an
+// external browser too. Those are opened by the extension instead, so the
+// preview follows them and stays live. Forms would load a static copy of their
+// target in place of the live page, so they don't submit.
+const localOrigin = new URL((document.currentScript as HTMLScriptElement).src).origin;
+window.addEventListener('click', event => {
+    const link = (event.target as Element).closest?.('a[href]') as HTMLAnchorElement | null;
+    if (!link || link.origin !== localOrigin || link.getAttribute('href')!.startsWith('#')) { return; }
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    vscode.postMessage({ type: 'open', url: link.href });
+}, true);
+window.addEventListener('submit', event => event.preventDefault(), true);
+
 window.addEventListener('message', ({ data }) => {
+    if (data?.type === 'scroll') {
+        // Like a browser opening page.html#id: the element, or the top.
+        const target = data.id && document.getElementById(data.id);
+        target ? target.scrollIntoView() : scroller.scrollTo(0, 0);
+        return;
+    }
     if (data?.type !== 'update') { return; }
     const next = new DOMParser().parseFromString(data.html, 'text/html');
     // Reading the end of the page (e.g. writing at the bottom of the file):

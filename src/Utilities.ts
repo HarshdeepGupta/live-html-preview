@@ -1,25 +1,9 @@
 "use strict"
 import * as vscode from 'vscode';
 import * as path from 'path';
-import PreviewManager from './PreviewManager'
+import PreviewManager, { previewWebviewOptions } from './PreviewManager'
 import * as Constants from './Constants'
 import PreviewPanelRegistry, { PreviewMode } from './PreviewPanelRegistry'
-
-// Shared by every way a preview opens (side/full panels, "Reopen Editor With").
-// Scripts are enabled for the extension's own preview runtime only: the CSP
-// injected by HTMLDocumentContentProvider blocks every script from the page.
-// Local resources allowed: the document's own directory, the extension's own
-// assets (runtime script, bundled custom_style.css), and any open workspace
-// folders (so workspace-relative src/href paths resolve too).
-export function previewWebviewOptions(document: vscode.TextDocument): vscode.WebviewOptions {
-    const roots: vscode.Uri[] = [vscode.Uri.file(path.dirname(document.fileName))];
-
-    const ext = vscode.extensions.getExtension(Constants.ExtensionConstants.EXTENSION_ID);
-    if (ext) { roots.push(ext.extensionUri); }
-
-    (vscode.workspace.workspaceFolders ?? []).forEach(f => roots.push(f.uri));
-    return { enableScripts: true, localResourceRoots: roots };
-}
 
 export default class Utilities {
 
@@ -86,7 +70,6 @@ export default class Utilities {
             { ...previewWebviewOptions(document), retainContextWhenHidden: true }
         );
 
-        this._registry.register(document.uri, mode, panel, this._onPanelStateChange);
-        new PreviewManager(panel, document);
+        this._registry.register(mode, panel, new PreviewManager(panel, document, mode), this._onPanelStateChange);
     }
 }

@@ -17,6 +17,13 @@ const DIM_LIGHT_PAGES =
     `:root[data-light-page] { filter: invert(0.88) hue-rotate(180deg) !important; }` +
     `:root[data-light-page] :is(${MEDIA}):not(:is(${MEDIA}) *) { filter: invert(1) hue-rotate(180deg) !important; }`;
 
+// Root-relative URLs (/img/logo.png) are the one case a <base> can't resolve:
+// they mean the site root, here the workspace folder. They're rewritten inside
+// tags and <style> blocks only, so text on the page is never touched.
+const MARKUP = /<style\b[^>]*>[\s\S]*?<\/style\s*>|<[a-z][^>]*>/gi;
+const ROOT_URL = /(\b(?:src|href|poster)\s*=\s*["']?|url\(\s*["']?|@import\s+["'])\/(?!\/)/gi;
+const SRCSET = /(\bsrcset\s*=\s*(["']))(.*?)\2/gis;
+
 export default class HTMLDocumentContentProvider {
 
     private _document: vscode.TextDocument;
@@ -24,10 +31,8 @@ export default class HTMLDocumentContentProvider {
     // One nonce per preview, so every version of the page carries an identical
     // runtime header and the webview's DOM morph leaves it untouched.
     private _nonce = randomBytes(16).toString('base64');
-    // Caches the (expensive, whole-document-regex) link-rewritten body keyed
-    // by document version, so a re-render triggered by a config-only change
-    // (theme/customCss toggle) doesn't redundantly re-run it - only the two
-    // appended style/link lines actually depend on that kind of change.
+    // The rewritten page, keyed by document version, so a theme or custom-CSS
+    // change doesn't redo it.
     private _cachedBody: string | undefined;
     private _cachedVersion: number | undefined;
 
@@ -36,9 +41,27 @@ export default class HTMLDocumentContentProvider {
         this._webview = webview;
     }
 
+    get document(): vscode.TextDocument { return this._document; }
+
+    // The page's folder and its site root, as webview URLs ending in '/'.
+    private get folder(): string {
+        return `${this._webview.asWebviewUri(vscode.Uri.joinPath(this._document.uri, '..'))}/`;
+    }
+    private get siteRoot(): string {
+        const root = vscode.workspace.getWorkspaceFolder(this._document.uri)?.uri ?? vscode.Uri.joinPath(this._document.uri, '..');
+        return `${this._webview.asWebviewUri(root)}/`;
+    }
+
+    // Maps a local URL the page links to back to the file it stands for.
+    resolveLink(url: string): vscode.Uri {
+        const from = decodeURIComponent(new URL(this.folder).pathname);
+        const to = decodeURIComponent(new URL(url).pathname);
+        return vscode.Uri.joinPath(this._document.uri, '..', path.posix.relative(from, to));
+    }
+
     generateHTML(): string {
         if (this._cachedVersion !== this._document.version) {
-            this._cachedBody = this.fixLinks(this._document.getText());
+            this._cachedBody = this.withSiteRoot(this._document.getText());
             this._cachedVersion = this._document.version;
         }
         return this.withRuntime(this.addStyles(this._cachedBody!));
@@ -59,6 +82,10 @@ export default class HTMLDocumentContentProvider {
     // the browser's Canvas colour, which, like any body background, spreads
     // over the whole page. Any background the page sets wins over it; the
     // runtime turns it off when the page puts its background on <html>.
+    //
+    // Last, a <base> at the page's folder lets the webview resolve every
+    // relative URL (attributes, srcset, CSS url(), @import) as a browser would.
+    // A <base> the page declares still applies, resolved against that folder.
     private withRuntime(html: string): string {
         const ext = vscode.extensions.getExtension(Constants.ExtensionConstants.EXTENSION_ID);
         if (!ext) { return html; }
@@ -67,27 +94,24 @@ export default class HTMLDocumentContentProvider {
             `<meta http-equiv="Content-Security-Policy" content="script-src 'nonce-${this._nonce}'; object-src 'none'">` +
             `<script nonce="${this._nonce}">document.getElementById('_defaultStyles')?.remove()</script>` +
             `<style>@layer live-html-preview { :root:not([data-page-background]) > body { background-color: Canvas } }</style>` +
-            `<script defer nonce="${this._nonce}" src="${src}"></script>`;
+            `<script defer nonce="${this._nonce}" src="${src}"></script>` +
+            `<base href="${this.baseHref(html)}">`;
         const doctype = /^\s*<!doctype[^>]*>/i.exec(html);
         const at = doctype ? doctype[0].length : 0;
         return html.slice(0, at) + header + html.slice(at);
     }
 
-    // Rewrite relative src/href attributes to webview-safe URIs so local
-    // images, scripts, and stylesheets load inside the sandboxed webview.
-    // Leaves in-page anchors (#section), mailto:, and tel: links untouched -
-    // they aren't filesystem paths and would otherwise be corrupted into
-    // broken webview-resource URIs.
-    private fixLinks(html: string): string {
-        const documentFileName = this._document.fileName;
-        return html.replace(
-            new RegExp("((?:src|href)=['\"])((?!https?:|//|data:|#|mailto:|tel:|\\/).*?)(['\"])", "gmi"),
-            (_match: string, p1: string, p2: string, p3: string): string => {
-                const absPath = path.join(path.dirname(documentFileName), p2);
-                const uri = this._webview.asWebviewUri(vscode.Uri.file(absPath));
-                return p1 + uri.toString() + p3;
-            }
-        );
+    private baseHref(html: string): string {
+        const own = /<base\b[^>]*?\bhref\s*=\s*["']?([^"'\s>]+)/i.exec(html)?.[1];
+        return own ? new URL(own, this.folder).href : this.folder;
+    }
+
+    private withSiteRoot(html: string): string {
+        const root = this.siteRoot;
+        const toRoot = (list: string) => list.replace(/(^|,)(\s*)\/(?!\/)/g, (_m, sep, space) => sep + space + root);
+        return html.replace(MARKUP, markup => markup
+            .replace(ROOT_URL, (_m, before) => before + root)
+            .replace(SRCSET, (_m, start, quote, list) => start + toRoot(list) + quote));
     }
 
     private addStyles(html: string): string {

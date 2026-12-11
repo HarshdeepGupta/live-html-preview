@@ -1,8 +1,19 @@
 'use strict'
 import * as vscode from 'vscode'
+import * as path from 'path'
 import HTMLDocumentContentProvider from './HTMLDocumentContentProvider'
 import * as Constants from './Constants'
 import * as PreviewTheme from './PreviewTheme'
+import type { PreviewMode } from './PreviewPanelRegistry'
+
+// Scripts are enabled for the preview's own runtime only; the CSP blocks the
+// page's. Files load from the page's folder, the workspace and the extension.
+export function previewWebviewOptions(document: vscode.TextDocument): vscode.WebviewOptions {
+    const ext = vscode.extensions.getExtension(Constants.ExtensionConstants.EXTENSION_ID);
+    const roots = [vscode.Uri.joinPath(document.uri, '..'), ...(vscode.workspace.workspaceFolders ?? []).map(f => f.uri)];
+    if (ext) { roots.push(ext.extensionUri); }
+    return { enableScripts: true, localResourceRoots: roots };
+}
 
 export default class PreviewManager {
 
@@ -16,8 +27,10 @@ export default class PreviewManager {
     // True once the webview's runtime (src/webview/preview.ts) is listening.
     // Until then edits aren't sent; its "ready" message triggers a catch-up.
     private _ready = false;
+    // An element to scroll to once the page loads, from a link like page.html#id.
+    private _fragment: string | undefined;
 
-    constructor(panel: vscode.WebviewPanel, document: vscode.TextDocument) {
+    constructor(panel: vscode.WebviewPanel, document: vscode.TextDocument, private _mode: PreviewMode) {
         this._panel = panel;
         this._htmlProvider = new HTMLDocumentContentProvider(document, panel.webview);
         this._debounceDelay = this.readDebounceDelay();
@@ -29,15 +42,18 @@ export default class PreviewManager {
                 if (message?.type === 'ready') {
                     this._ready = true;
                     this.updatePreview();
+                    if (this._fragment !== undefined) { this.scrollTo(this._fragment); }
                 } else if (message?.type === 'morphFailed') {
                     this.render();
+                } else if (message?.type === 'open') {
+                    this.openLink(message.url);
                 }
             })
         );
 
         this._disposables.push(
             vscode.workspace.onDidChangeTextDocument((e) => {
-                if (e.document === document) {
+                if (e.document === this.document) {
                     this.scheduleUpdate();
                 }
             })
@@ -61,6 +77,50 @@ export default class PreviewManager {
         );
 
         panel.onDidDispose(() => this.dispose());
+    }
+
+    get document(): vscode.TextDocument { return this._htmlProvider.document; }
+
+    // A link to another local page shows that page here, live, and in the
+    // editor beside it if the current page is open there. A custom editor is
+    // tied to its file, so it opens the page in a new one instead. Any other
+    // file opens the way VS Code opens it.
+    private async openLink(url: string) {
+        const uri = this._htmlProvider.resolveLink(url);
+        const fragment = decodeURIComponent(new URL(url).hash.slice(1));
+        if (uri.toString() === this.document.uri.toString()) {
+            this.scrollTo(fragment);
+            return;
+        }
+        let page: vscode.TextDocument;
+        try {
+            page = await vscode.workspace.openTextDocument(uri);
+        } catch {
+            vscode.window.showWarningMessage(`Live HTML Preview: can't find ${vscode.workspace.asRelativePath(uri)}.`);
+            return;
+        }
+        if (page.languageId !== 'html') {
+            vscode.commands.executeCommand('vscode.open', uri);
+        } else if (this._mode === 'custom') {
+            vscode.commands.executeCommand('vscode.openWith', uri, 'liveHtmlPreview.editor');
+        } else {
+            const editor = vscode.window.visibleTextEditors.find(e => e.document === this.document);
+            if (editor) { vscode.window.showTextDocument(page, { viewColumn: editor.viewColumn, preserveFocus: true }); }
+            this.show(page, fragment);
+        }
+    }
+
+    private show(document: vscode.TextDocument, fragment: string) {
+        this._htmlProvider = new HTMLDocumentContentProvider(document, this._panel.webview);
+        this._panel.webview.options = previewWebviewOptions(document);
+        this._panel.title = `Preview: ${path.basename(document.fileName)}`;
+        this._fragment = fragment;
+        this.render();
+    }
+
+    private scrollTo(fragment: string) {
+        this._fragment = undefined;
+        this._panel.webview.postMessage({ type: 'scroll', id: fragment });
     }
 
     private readDebounceDelay(): number {
