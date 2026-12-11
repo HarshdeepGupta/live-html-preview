@@ -48,8 +48,12 @@ export default class HTMLDocumentContentProvider {
         return `${this._webview.asWebviewUri(vscode.Uri.joinPath(this._document.uri, '..'))}/`;
     }
     private get siteRoot(): string {
-        const root = vscode.workspace.getWorkspaceFolder(this._document.uri)?.uri ?? vscode.Uri.joinPath(this._document.uri, '..');
-        return `${this._webview.asWebviewUri(root)}/`;
+        return `${this._webview.asWebviewUri(this.siteFolder)}/`;
+    }
+
+    // Where the site lives: the workspace folder, or else the page's folder.
+    get siteFolder(): vscode.Uri {
+        return vscode.workspace.getWorkspaceFolder(this._document.uri)?.uri ?? vscode.Uri.joinPath(this._document.uri, '..');
     }
 
     // Maps a local URL the page links to back to the file it stands for.

@@ -29,6 +29,8 @@ export default class PreviewManager {
     private _ready = false;
     // An element to scroll to once the page loads, from a link like page.html#id.
     private _fragment: string | undefined;
+    private _watcher: vscode.FileSystemWatcher | undefined;
+    private _loads = 0;
 
     constructor(panel: vscode.WebviewPanel, document: vscode.TextDocument, private _mode: PreviewMode) {
         this._panel = panel;
@@ -45,6 +47,8 @@ export default class PreviewManager {
                     if (this._fragment !== undefined) { this.scrollTo(this._fragment); }
                 } else if (message?.type === 'morphFailed') {
                     this.render();
+                } else if (message?.type === 'reload') {
+                    this.render();
                 } else if (message?.type === 'open') {
                     this.openLink(message.url);
                 }
@@ -55,9 +59,12 @@ export default class PreviewManager {
             vscode.workspace.onDidChangeTextDocument((e) => {
                 if (e.document === this.document) {
                     this.scheduleUpdate();
+                } else if (e.document.languageId === 'css') {
+                    this.fileChanged(e.document.uri, e.document.getText());
                 }
             })
         );
+        this.watch();
 
         this._disposables.push(
             vscode.workspace.onDidChangeConfiguration((e) => {
@@ -115,7 +122,26 @@ export default class PreviewManager {
         this._panel.webview.options = previewWebviewOptions(document);
         this._panel.title = `Preview: ${path.basename(document.fileName)}`;
         this._fragment = fragment;
+        this.watch();
         this.render();
+    }
+
+    // Files the page uses: stylesheets update as they're edited, and any file
+    // when it changes on disk. The runtime knows which files the page loaded,
+    // so it decides what each change means.
+    private watch() {
+        this._watcher?.dispose();
+        this._watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(this._htmlProvider.siteFolder, '**/*'));
+        this._watcher.onDidChange(uri => this.fileChanged(uri));
+        this._watcher.onDidCreate(uri => this.fileChanged(uri));
+    }
+
+    private async fileChanged(uri: vscode.Uri, css?: string) {
+        if (!this._ready || uri.toString() === this.document.uri.toString()) { return; }
+        if (css === undefined && uri.path.endsWith('.css')) {
+            try { css = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)); } catch { return; }
+        }
+        this._panel.webview.postMessage({ type: 'file', url: this._panel.webview.asWebviewUri(uri).toString(), css });
     }
 
     private scrollTo(fragment: string) {
@@ -134,12 +160,12 @@ export default class PreviewManager {
         this._debounceTimer = setTimeout(() => this.updatePreview(), this._debounceDelay);
     }
 
-    // Full page load. Only used for the first render (and to recover if the
-    // webview ever fails to apply an update) - it resets scroll and reloads
-    // every image, which is exactly what in-place updates avoid.
+    // Full page load: the first render, another page, a file the page loaded
+    // changing on disk, or recovery from a failed update. VS Code ignores HTML
+    // identical to what it shows, so each load is numbered.
     private render() {
         this._ready = false;
-        this._panel.webview.html = this._htmlProvider.generateHTML();
+        this._panel.webview.html = `${this._htmlProvider.generateHTML()}<!-- ${++this._loads} -->`;
     }
 
     // Sends the new version of the page for the webview to morph in place.
@@ -150,6 +176,7 @@ export default class PreviewManager {
 
     dispose() {
         if (this._debounceTimer) { clearTimeout(this._debounceTimer); }
+        this._watcher?.dispose();
         this._disposables.forEach(d => d.dispose());
         this._disposables = [];
     }

@@ -25,7 +25,7 @@ const settings = {
 };
 
 export class VSCode {
-    constructor(readonly app: ElectronApplication, readonly page: Page, private shots: string) {}
+    constructor(readonly app: ElectronApplication, readonly page: Page, readonly workspace: string, private shots: string) {}
 
     // Runs a command from the palette, picking the row whose label is exactly
     // `title` (optionally after a "Category: " prefix), never a near match.
@@ -115,7 +115,7 @@ export const test = base.extend<{ vscode: VSCode }>({
         });
         const page = await app.firstWindow();
         await page.locator('.monaco-workbench').waitFor();
-        const vscode = new VSCode(app, page, testInfo.outputPath());
+        const vscode = new VSCode(app, page, workspace, testInfo.outputPath());
         // Startup notices (e.g. the warning about running as root) arrive late; Do Not
         // Disturb keeps them out of screenshots.
         await vscode.command('Notifications: Toggle Do Not Disturb Mode');
