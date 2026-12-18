@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (unreleased)
 
 ### Changed
 - The preview now updates in place as you type instead of reloading the page. Your scroll position stays put, edits above what you're reading no longer push it around, writing at the end of a page keeps the end in view, and sections you've opened (`<details>`) stay open. (#50)
