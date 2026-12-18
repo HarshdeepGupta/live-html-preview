@@ -14,3 +14,4 @@ preview-test.html
 e2e/**
 .vscode-test/**
 test-results/**
+.github/**

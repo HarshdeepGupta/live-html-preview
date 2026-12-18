@@ -1,0 +1,58 @@
+# Publishes the extension to the Open VSX Registry (used by Cursor, Windsurf,
+# VSCodium, Kiro, Antigravity and other VS Code-compatible editors).
+#
+# One-time setup (see https://github.com/eclipse/openvsx/wiki/Publishing-Extensions):
+#   1. Create an eclipse.org account with your GitHub username filled in.
+#   2. Log in to open-vsx.org with GitHub, link the Eclipse account and sign
+#      the Publisher Agreement (avatar -> Settings).
+#   3. Generate an access token (Settings -> Access Tokens) and save it in this
+#      repository as the Actions secret OVSX_PAT.
+#   4. Make sure you own the `hdg` namespace (it already exists on open-vsx.org,
+#      unverified and empty). If it isn't yours, claim it by opening an issue at
+#      https://github.com/EclipseFdn/open-vsx.org/issues.
+#
+# Runs when a GitHub release is published, or by hand from the Actions tab.
+
+name: Publish to Open VSX
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      pre-release:
+        description: Publish as a pre-release
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Package
+        run: npx vsce package ${PRE_RELEASE:+--pre-release} -o extension.vsix
+        env:
+          PRE_RELEASE: ${{ (inputs.pre-release || github.event.release.prerelease) && 'true' || '' }}
+
+      - name: Publish to Open VSX
+        run: npx ovsx publish extension.vsix ${PRE_RELEASE:+--pre-release} -p "$OVSX_PAT"
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          PRE_RELEASE: ${{ (inputs.pre-release || github.event.release.prerelease) && 'true' || '' }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extension-vsix
+          path: extension.vsix

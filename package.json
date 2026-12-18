@@ -230,16 +230,19 @@
         "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
         "package": "npm run check-types && node esbuild.js --production",
         "pretest": "npm run compile",
-        "test": "playwright test -c e2e"
+        "test": "playwright test -c e2e",
+        "publish:ovsx": "ovsx publish"
     },
     "devDependencies": {
         "@playwright/test": "^1.63.0",
         "@types/node": "^16.0.0",
         "@types/vscode": "^1.85.0",
         "@vscode/test-electron": "^3.1.0",
+        "@vscode/vsce": "^4.1.1",
         "esbuild": "^0.28.0",
         "idiomorph": "^0.8.0",
         "npm-run-all": "^4.1.5",
+        "ovsx": "^1.5.0",
         "typescript": "^5.0.0"
     }
 }
